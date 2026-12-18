@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+ruff
+google-genai
+python-dotenv
+sqlalchemy
