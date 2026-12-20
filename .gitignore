@@ -1,35 +1,6 @@
-# Environment variables & secrets (NEVER commit these)
-.env
-.env.*
-!.env.example
-
-# Python / Backend
-__pycache__/
-*.py[cod]
-*$py.class
-venv/
-.venv/
-env/
-.pytest_cache/
-.ruff_cache/
-
-# Node.js / Frontend
-node_modules/
-dist/
+backend/.env
+backend/*.db
+backend/.venv/
+backend/__pycache__/
+frontend/node_modules/
 frontend/dist/
-npm-debug.log*
-*.local
-
-# Databases & temporary uploads
-*.db
-*.sqlite
-*.sqlite3
-uploads/
-tmp/
-*.log
-
-# Editor & OS files
-.vscode/
-.idea/
-Thumbs.db
-.DS_Store

@@ -4,3 +4,4 @@ ruff
 google-genai
 python-dotenv
 sqlalchemy
+httpx
