@@ -1,24 +1,25 @@
 <div align="center">
 
-<a href="https://codereview-ai-two.vercel.app/">
-  <img src="./docs/hero.svg" alt="CodeReview AI — Hybrid Static + LLM Workbench" width="100%" />
-</a>
+### Live App: [https://codereview-ai-two.vercel.app](https://codereview-ai-two.vercel.app/)
 
-<br />
-<br />
-
-<!-- Primary Action Buttons -->
 <a href="https://codereview-ai-two.vercel.app/">
-  <img src="https://img.shields.io/badge/LAUNCH_LIVE_WORKBENCH-10b981?style=for-the-badge&logo=vercel&logoColor=09090b" alt="Launch Live Workbench" />
+  <img src="https://img.shields.io/badge/OPEN_LIVE_WORKBENCH-10b981?style=for-the-badge&logo=vercel&logoColor=09090b" alt="Open Live Workbench" />
 </a>
 <a href="https://codereview-ai-4v2q.onrender.com/api/health">
   <img src="https://img.shields.io/badge/API_HEALTH_LIVE-18181b?style=for-the-badge&logo=fastapi&logoColor=34d399" alt="API Health" />
 </a>
-<a href="#-system-architecture">
+<a href="#system-architecture">
   <img src="https://img.shields.io/badge/ARCHITECTURE-18181b?style=for-the-badge&logo=diagramsdotnet&logoColor=38bdf8" alt="Architecture" />
 </a>
-<a href="#-quick-start">
+<a href="#quick-start">
   <img src="https://img.shields.io/badge/LOCAL_SETUP-18181b?style=for-the-badge&logo=gnubash&logoColor=e4e4e7" alt="Local Setup" />
+</a>
+
+<br />
+<br />
+
+<a href="https://codereview-ai-two.vercel.app/">
+  <img src="./docs/hero.svg" alt="CodeReview AI — Hybrid Static + LLM Workbench" width="100%" />
 </a>
 
 <br />
@@ -28,8 +29,8 @@
 [![Last Commit](https://img.shields.io/github/last-commit/bhishmak529-sys/codereview-ai?style=flat-square&color=10b981&labelColor=09090b)](https://github.com/bhishmak529-sys/codereview-ai/commits/main)
 [![Top Language](https://img.shields.io/github/languages/top/bhishmak529-sys/codereview-ai?style=flat-square&color=38bdf8&labelColor=09090b)](https://github.com/bhishmak529-sys/codereview-ai)
 [![Repo Size](https://img.shields.io/github/repo-size/bhishmak529-sys/codereview-ai?style=flat-square&color=a78bfa&labelColor=09090b)](https://github.com/bhishmak529-sys/codereview-ai)
-[![Languages](https://img.shields.io/badge/Languages-8_Supported-f59e0b?style=flat-square&labelColor=09090b)](#-workbench-capabilities)
-[![Providers](https://img.shields.io/badge/AI_Engines-Groq_%7C_Gemini_%7C_Ollama-e4e4e7?style=flat-square&labelColor=09090b)](#-tri-engine-ai-routing)
+[![Languages](https://img.shields.io/badge/Languages-8_Supported-f59e0b?style=flat-square&labelColor=09090b)](#workbench-capabilities)
+[![Providers](https://img.shields.io/badge/AI_Engines-Groq_%7C_Gemini_%7C_Ollama-e4e4e7?style=flat-square&labelColor=09090b)](#tri-engine-ai-routing)
 
 </div>
 
