@@ -8,6 +8,7 @@ import {
   FileCode2,
   FolderUp,
   Gauge,
+  GitBranch,
   Info,
   Layers,
   Loader2,
@@ -198,6 +199,8 @@ export default function ProjectAuditView({
   onOpenFileInEditor,
 }: ProjectAuditViewProps) {
   const [projectName, setProjectName] = useState<string>('My Project')
+  const [githubUrl, setGithubUrl] = useState<string>('')
+  const [githubBranch, setGithubBranch] = useState<string>('')
   const [queuedFiles, setQueuedFiles] = useState<ProjectFileInput[]>([])
   const [queuedZip, setQueuedZip] = useState<QueuedZip | null>(null)
   const [skippedLocal, setSkippedLocal] = useState<number>(0)
@@ -251,6 +254,16 @@ export default function ProjectAuditView({
     return report.findings.filter((item) => item.severity === severityFilter)
   }, [report, severityFilter])
 
+  function handleGithubUrlChange(value: string) {
+    setGithubUrl(value)
+    if (value.trim()) {
+      setQueuedFiles([])
+      setQueuedZip(null)
+      setSkippedLocal(0)
+      setErrorMessage('')
+    }
+  }
+
   async function handleFolderSelect(event: ChangeEvent<HTMLInputElement>) {
     const fileList = event.target.files
     if (!fileList || fileList.length === 0) return
@@ -258,6 +271,8 @@ export default function ProjectAuditView({
     setErrorMessage('')
     setReport(null)
     setQueuedZip(null)
+    setGithubUrl('')
+    setGithubBranch('')
 
     const picked: ProjectFileInput[] = []
     let skipped = 0
@@ -313,6 +328,8 @@ export default function ProjectAuditView({
     setReport(null)
     setQueuedFiles([])
     setSkippedLocal(0)
+    setGithubUrl('')
+    setGithubBranch('')
 
     try {
       const base64 = await readAsDataUrl(file)
@@ -325,6 +342,8 @@ export default function ProjectAuditView({
 
   function handleReset() {
     if (isScanning) return
+    setGithubUrl('')
+    setGithubBranch('')
     setQueuedFiles([])
     setQueuedZip(null)
     setSkippedLocal(0)
@@ -337,8 +356,11 @@ export default function ProjectAuditView({
 
   async function handleRunAudit() {
     if (isScanning) return
-    if (queuedFiles.length === 0 && !queuedZip) {
-      setErrorMessage('Pehle koi project folder ya .zip archive select karein.')
+    const trimmedUrl = githubUrl.trim()
+    const useGithub = trimmedUrl.length > 0
+
+    if (!useGithub && queuedFiles.length === 0 && !queuedZip) {
+      setErrorMessage('Pehle koi GitHub URL paste karein ya project folder / .zip select karein.')
       return
     }
 
@@ -346,17 +368,31 @@ export default function ProjectAuditView({
     setErrorMessage('')
 
     try {
-      const response = await fetch(`${apiBase}/api/review-project`, {
+      const apiKeyPayload =
+        aiSettings.provider !== 'ollama' && aiSettings.apiKey ? aiSettings.apiKey : undefined
+
+      const endpoint = useGithub ? `${apiBase}/api/review-github` : `${apiBase}/api/review-project`
+      const payload = useGithub
+        ? {
+            repo_url: trimmedUrl,
+            branch: githubBranch.trim() || undefined,
+            ai_provider: aiSettings.provider,
+            ai_model: aiSettings.model || undefined,
+            api_key: apiKeyPayload,
+          }
+        : {
+            project_name: projectName.trim() || 'Uploaded Project',
+            files: queuedFiles,
+            zip_base64: queuedZip?.base64 ?? null,
+            ai_provider: aiSettings.provider,
+            ai_model: aiSettings.model || undefined,
+            api_key: apiKeyPayload,
+          }
+
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          project_name: projectName.trim() || 'Uploaded Project',
-          files: queuedFiles,
-          zip_base64: queuedZip?.base64 ?? null,
-          ai_provider: aiSettings.provider,
-          ai_model: aiSettings.model || undefined,
-          api_key: aiSettings.provider !== 'ollama' && aiSettings.apiKey ? aiSettings.apiKey : undefined,
-        }),
+        body: JSON.stringify(payload),
       })
 
       if (!response.ok) {
@@ -371,6 +407,7 @@ export default function ProjectAuditView({
       }
 
       const data = (await response.json()) as ProjectReviewResponse
+      setProjectName(data.project_name || projectName)
       setReport(data)
       setActiveTab('findings')
       setSeverityFilter('all')
@@ -393,7 +430,9 @@ export default function ProjectAuditView({
     onOpenFileInEditor(path, content, line)
   }
 
-  const hasSelection = queuedFiles.length > 0 || queuedZip !== null
+  const trimmedGithubUrl = githubUrl.trim()
+  const isGitHubMode = trimmedGithubUrl.length > 0
+  const hasSelection = isGitHubMode || queuedFiles.length > 0 || queuedZip !== null
 
   return (
     <main className="flex-1 min-h-0 overflow-y-auto bg-[#09090b] p-4 lg:p-6">
@@ -406,7 +445,7 @@ export default function ProjectAuditView({
                 <span>Full Project Security & Architecture Audit</span>
               </h1>
               <p className="text-xs text-zinc-500 mt-1">
-                Apna poora project folder ya .zip upload karein — static security scan + {activeModelDisplay} cross-file review.
+                Public GitHub repo URL paste karein ya folder/.zip upload karein — static security scan + {activeModelDisplay} cross-file review.
               </p>
             </div>
 
@@ -433,9 +472,88 @@ export default function ProjectAuditView({
                 ) : (
                   <Play className="h-3.5 w-3.5 fill-current" />
                 )}
-                <span>{isScanning ? 'Auditing Project...' : 'Run Project Audit'}</span>
+                <span>
+                  {isScanning
+                    ? isGitHubMode
+                      ? 'Fetching & Auditing...'
+                      : 'Auditing Project...'
+                    : isGitHubMode
+                      ? 'Scan GitHub Repo'
+                      : 'Run Project Audit'}
+                </span>
               </button>
             </div>
+          </div>
+
+          <div className="rounded-lg border border-zinc-800 bg-[#09090b] p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <GitBranch className="h-3.5 w-3.5 text-emerald-400" />
+                <span className="text-xs font-semibold text-zinc-200">
+                  Direct GitHub Repository Scan
+                </span>
+                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300">
+                  PUBLIC REPO
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={isScanning}
+                onClick={() => handleGithubUrlChange('https://github.com/bhishmak529-sys/codereview-ai')}
+                className="font-mono text-[11px] text-zinc-500 hover:text-zinc-200 transition cursor-pointer disabled:opacity-40"
+              >
+                Try sample repo →
+              </button>
+            </div>
+
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={githubUrl}
+                disabled={isScanning}
+                onChange={(e) => handleGithubUrlChange(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && trimmedGithubUrl && !isScanning) {
+                    e.preventDefault()
+                    void handleRunAudit()
+                  }
+                }}
+                placeholder="https://github.com/owner/repo  ya  owner/repo"
+                className="flex-1 rounded-md border border-zinc-800 bg-[#0e0e12] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none disabled:opacity-50"
+              />
+              <input
+                type="text"
+                value={githubBranch}
+                disabled={isScanning}
+                onChange={(e) => setGithubBranch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && trimmedGithubUrl && !isScanning) {
+                    e.preventDefault()
+                    void handleRunAudit()
+                  }
+                }}
+                placeholder="Branch (optional)"
+                className="sm:w-40 rounded-md border border-zinc-800 bg-[#0e0e12] px-3 py-2 font-mono text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-zinc-500 focus:outline-none disabled:opacity-50"
+              />
+              <button
+                type="button"
+                disabled={isScanning || !isGitHubMode}
+                onClick={() => void handleRunAudit()}
+                className="rounded-md border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer shrink-0"
+              >
+                Scan Repo
+              </button>
+            </div>
+
+            <p className="text-[11px] text-zinc-500">
+              Max 6 MB repo archive · up to 40 source files · supports <code>github.com/owner/repo</code> and <code>/tree/branch</code> URLs.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3 text-[10px] font-mono uppercase tracking-wider text-zinc-600">
+            <span className="h-px flex-1 bg-zinc-800/80" />
+            <span>Or upload local source</span>
+            <span className="h-px flex-1 bg-zinc-800/80" />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -482,13 +600,13 @@ export default function ProjectAuditView({
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-zinc-200">Upload .ZIP Archive</p>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Max 6 MB ZIP bundle upload karein — GitHub repo ZIP bhi chalta hai.
+                  Max 6 MB ZIP bundle upload karein — offline projects ke liye best.
                 </p>
               </div>
             </button>
           </div>
 
-          {hasSelection && (
+          {!isGitHubMode && (queuedFiles.length > 0 || queuedZip !== null) && (
             <div className="rounded-lg border border-zinc-800 bg-[#09090b] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 min-w-0">
                 <FileCode2 className="h-4 w-4 text-emerald-400 shrink-0" />
@@ -513,7 +631,9 @@ export default function ProjectAuditView({
         {isScanning && (
           <section className="rounded-xl border border-zinc-800/80 bg-[#0e0e12] p-10 flex flex-col items-center justify-center text-center gap-3">
             <Loader2 className="h-6 w-6 text-zinc-300 animate-spin" />
-            <p className="text-sm font-medium text-zinc-200">Auditing {projectName}...</p>
+            <p className="text-sm font-medium text-zinc-200">
+              {isGitHubMode ? `Fetching & auditing ${trimmedGithubUrl}...` : `Auditing ${projectName}...`}
+            </p>
             <p className="text-xs text-zinc-500">
               Secret detection + multi-language static scan + {activeModelDisplay} architecture review
             </p>
@@ -551,6 +671,9 @@ export default function ProjectAuditView({
             <section className="rounded-xl border border-zinc-800/80 bg-[#0e0e12] p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] text-emerald-300">
+                    {report.project_name}
+                  </span>
                   {report.detected_stack.map((tech) => (
                     <span
                       key={tech}
