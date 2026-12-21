@@ -1,4 +1,5 @@
 import ast
+import base64
 import json
 import logging
 import os
@@ -22,6 +23,7 @@ from sqlalchemy import desc, select
 from sqlalchemy.orm import Session
 
 from database import DATABASE_URL, ReviewRecord, get_db, init_db
+from github_fetcher import download_github_repo_zip
 from project_scanner import ProjectReviewRequest, ProjectReviewResponse, run_project_audit
 from rate_limit import enforce_rate_limit
 from security import scan_hardcoded_secrets
@@ -86,7 +88,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title="CodeReview AI API",
-    version="0.8.0",
+    version="0.9.0",
     description="Hybrid Cloud (Groq/Gemini) + Local (Ollama) AI Code Review & Project Audit API",
     lifespan=lifespan,
 )
@@ -113,6 +115,14 @@ class ReviewRequest(BaseModel):
     language: str = Field(..., min_length=1, max_length=30)
     filename: str = Field(default="main.py", max_length=120)
     review_mode: ReviewMode = Field(default="general")
+    ai_provider: AIProvider | None = None
+    ai_model: str | None = Field(default=None, max_length=120)
+    api_key: str | None = Field(default=None, max_length=256)
+
+
+class GitHubReviewRequest(BaseModel):
+    repo_url: str = Field(..., min_length=3, max_length=300)
+    branch: str | None = Field(default=None, max_length=120)
     ai_provider: AIProvider | None = None
     ai_model: str | None = Field(default=None, max_length=120)
     api_key: str | None = Field(default=None, max_length=256)
@@ -958,6 +968,46 @@ def review_project(
     try:
         return run_project_audit(
             request=request,
+            ai_config=cfg,
+            python_checker=run_python_static_checks,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/review-github", response_model=ProjectReviewResponse)
+def review_github_project(
+    request: GitHubReviewRequest,
+    http_request: Request,
+) -> ProjectReviewResponse:
+    cfg = get_ai_config()
+    effective_provider = request.ai_provider or cfg["provider"]
+    enforce_rate_limit(
+        http_request,
+        using_byok=bool((request.api_key or "").strip()),
+        provider=effective_provider,
+        deploy_mode=cfg["deploy_mode"],
+    )
+    try:
+        parsed_repo, resolved_branch, zip_bytes = download_github_repo_zip(
+            repo_url=request.repo_url,
+            branch_override=request.branch,
+        )
+        zip_data_url = (
+            "data:application/zip;base64,"
+            + base64.b64encode(zip_bytes).decode("ascii")
+        )
+        project_label = f"{parsed_repo.full_name} ({resolved_branch})"[:100]
+        project_req = ProjectReviewRequest(
+            project_name=project_label,
+            files=[],
+            zip_base64=zip_data_url,
+            ai_provider=request.ai_provider,
+            ai_model=request.ai_model,
+            api_key=request.api_key,
+        )
+        return run_project_audit(
+            request=project_req,
             ai_config=cfg,
             python_checker=run_python_static_checks,
         )
